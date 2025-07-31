@@ -15,15 +15,11 @@ class Settings(BaseSettings):
     CACHE_DB: int = 0
     REDIS_PASSWORD: str = ""
 
-    GOOGLE_CLIENT_ID: str = ""
-    GOOGLE_REDIRECT_URI: str = ""
-    GOOGLE_CLIENT_SECRET: str = ""
-    GOOGLE_TOKEN_URL: str = "https://accounts.google.com/o/oauth2/token"
-
-    YANDEX_CLIENT_ID: str = ""
-    YANDEX_CLIENT_SECRET: str = ""
-    YANDEX_REDIRECT_URI: str = ""
-    YANDEX_TOKEN_URL: str = "https://oauth.yandex.ru/token"
+    RABBIT_HOST: str = "rabbitmq"
+    RABBIT_PORT: int = 5672
+    RABBIT_USER: str = "guest"
+    RABBIT_PASSWORD: str = "guest"
+    RABBIT_QUEUE_CANN: str = "CANN_solver"
 
     COOKIE_SESSION_ID_KEY: str = "web-app-session-id"
     COOKIE_TTL_SECONDS: int = 14400
@@ -37,19 +33,9 @@ class Settings(BaseSettings):
     # def redis_url(self) -> str:
     #     return f'{self.CACHE_HOST}:{self.CACHE_PORT}/{self.CACHE_DB}'
     #
-    # @property
-    # def rabbit_url(self) -> str:
-    #     return f"amqp://{self.RABBIT_USER}:{self.RABBIT_PASSWORD}@{self.RABBIT_HOST}:{self.RABBIT_PORT}/"
-
     @property
-    def google_redirect_url(self) -> str:
-        return f"https://accounts.google.com/o/oauth2/auth?response_type=code&client_id={self.GOOGLE_CLIENT_ID}&redirect_uri={self.GOOGLE_REDIRECT_URI}&scope=openid%20profile%20email&access_type=offline"
-
-    @property
-    def yandex_redirect_url(self) -> str:
-        return (
-            f"https://oauth.yandex.ru/authorize?response_type=code&client_id={self.YANDEX_CLIENT_ID}&force_confirm=yes"
-        )
+    def rabbit_url(self) -> str:
+        return f"amqp://{self.RABBIT_USER}:{self.RABBIT_PASSWORD}@{self.RABBIT_HOST}:{self.RABBIT_PORT}/"
 
     class Config:
         env_file = ".env"
@@ -57,3 +43,25 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+# GOOGLE_CLIENT_ID: str = ""
+# GOOGLE_REDIRECT_URI: str = ""
+# GOOGLE_CLIENT_SECRET: str = ""
+# GOOGLE_TOKEN_URL: str = "https://accounts.google.com/o/oauth2/token"
+#
+# YANDEX_CLIENT_ID: str = ""
+# YANDEX_CLIENT_SECRET: str = ""
+# YANDEX_REDIRECT_URI: str = ""
+# YANDEX_TOKEN_URL: str = "https://oauth.yandex.ru/token"
+
+# @property
+# def google_redirect_url(self) -> str:
+#     return f"https://accounts.google.com/o/oauth2/auth?response_type=code&client_id={self.GOOGLE_CLIENT_ID}&redirect_uri={self.GOOGLE_REDIRECT_URI}&scope=openid%20profile%20email&access_type=offline"
+#
+#
+# @property
+# def yandex_redirect_url(self) -> str:
+#     return (
+#         f"https://oauth.yandex.ru/authorize?response_type=code&client_id={self.YANDEX_CLIENT_ID}&force_confirm=yes"
+#     )

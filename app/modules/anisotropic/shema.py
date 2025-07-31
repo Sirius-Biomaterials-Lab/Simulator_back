@@ -12,7 +12,7 @@ class AnisotropicUploadRequest(BaseModel):
     kappa: Optional[confloat(ge=0.0, le=1 / 3)] = None
     files: List[UploadFile]
 
-    @field_validator('alpha', 'kappa', mode='before')
+    @field_validator("alpha", "kappa", mode="before")
     @classmethod
     def empty_str_to_none(cls, v):
         if v == "":
@@ -21,18 +21,17 @@ class AnisotropicUploadRequest(BaseModel):
 
     @classmethod
     def as_form(
-            cls,
-            model_type: Literal["GOH", "HOG"] = Form(...),
-
-            alpha: Union[float, None, str] = Form(None),
-            kappa: Union[float, None, str] = Form(None),
-            files: List[UploadFile] = File(...)
+        cls,
+        model_type: Literal["GOH", "HOG"] = Form(...),
+        alpha: Union[float, None, str] = Form(None),
+        kappa: Union[float, None, str] = Form(None),
+        files: List[UploadFile] = File(...),
     ):
         return cls(
             model_type=model_type,
             alpha=float(alpha) if alpha else None,
             kappa=float(kappa) if kappa else None,
-            files=files
+            files=files,
         )
 
 
@@ -40,7 +39,9 @@ class AnisotropicResponse(BaseModel):
     """Standard response model for anisotropic operations"""
 
     status: str = Field(default="error", description="Operation status")
-    detail: Optional[str] = Field(None, description="Additional details or error message")
+    detail: Optional[str] = Field(
+        None, description="Additional details or error message"
+    )
 
 
 class AnisotropicParameterValue(BaseModel):
@@ -54,7 +55,7 @@ class AnisotropicMetric(BaseModel):
     """Model for evaluation metrics"""
 
     name: str = Field(..., description="Metric name")
-    value: float = Field(..., description="Metric value")
+    value: Optional[float] = Field(..., description="Metric value")
 
 
 class AnisotropicPlotLine(BaseModel):
@@ -78,8 +79,12 @@ class AnisotropicFitResponse(BaseModel):
     """Response model for fit operation"""
 
     status: str = Field(default="ok", description="Operation status")
-    parameters: List[AnisotropicParameterValue] = Field(..., description="Optimized parameters")
-    metrics: List[AnisotropicMetric] = Field(..., description="Evaluation metrics")
+    parameters: List[AnisotropicParameterValue] = Field(
+        ..., description="Optimized parameters"
+    )
+    metrics: List[AnisotropicMetric] = Field(
+        ..., description="Evaluation metrics"
+    )
     plot_data: AnisotropicPlotData = Field(..., description="Plot data")
     # convergence_info: Optional[dict] = Field(None, description="Optimization convergence information")
 
@@ -88,6 +93,8 @@ class AnisotropicPredictResponse(BaseModel):
     """Response model for prediction operation"""
 
     status: str = Field(default="ok", description="Operation status")
-    metrics: List[AnisotropicMetric] = Field(..., description="Prediction metrics")
+    metrics: List[AnisotropicMetric] = Field(
+        ..., description="Prediction metrics"
+    )
     plot_data: AnisotropicPlotData = Field(..., description="Plot data")
     # predictions: Optional[List[dict]] = Field(None, description="Prediction results")

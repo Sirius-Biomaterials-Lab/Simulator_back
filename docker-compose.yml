@@ -7,6 +7,9 @@ services:
     volumes:
       - .:/app
       - /app/.venv
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
   #  db:
   #    image: postgres:17.2
@@ -35,58 +38,79 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
 
-  promtail:
-    image: grafana/promtail:latest
-    container_name: promtail
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    container_name: rabbitmq
     ports:
-      - "9080:9080"
-    volumes:
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./monitoring/promtail-config.yaml:/etc/promtail/config.yml
-    command: -config.file=/etc/promtail/config.yml
-    privileged: true
-    depends_on:
-      - web
-
-  loki:
-    image: grafana/loki:latest
-    container_name: loki
-    ports:
-      - "3100:3100"
-    volumes:
-      - ./monitoring/loki-config.yaml:/etc/loki/local-config.yaml
-    depends_on:
-      - web
-
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheusdata:/prometheus
-
-    depends_on:
-      - promtail
-      - loki
-
-  grafana:
-    image: grafana/grafana:latest
-    container_name: grafana
-    ports:
-      - "3000:3000"
+      - "5672:5672"
+      - "15672:15672"
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      RABBITMQ_DEFAULT_USER: "guest"
+      RABBITMQ_DEFAULT_PASS: "guest"
     volumes:
-      - ./monitoring/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml
-      - grafanadata:/var/lib/grafana
-    depends_on:
-      - prometheus
+      - rabbitmq-data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: [ "CMD", "rabbitmqctl", "status" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+#
+#  promtail:
+#    image: grafana/promtail:latest
+#    container_name: promtail
+#    ports:
+#      - "9080:9080"
+#    volumes:
+#      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+#      - /var/run/docker.sock:/var/run/docker.sock
+#      - ./monitoring/promtail-config.yaml:/etc/promtail/config.yml
+#    command: -config.file=/etc/promtail/config.yml
+#    privileged: true
+#    depends_on:
+#      - web
+#
+#  loki:
+#    image: grafana/loki:latest
+#    container_name: loki
+#    ports:
+#      - "3100:3100"
+#    volumes:
+#      - ./monitoring/loki-config.yaml:/etc/loki/local-config.yaml
+#    depends_on:
+#      - web
+#
+#  prometheus:
+#    image: prom/prometheus:latest
+#    container_name: prometheus
+#    ports:
+#      - "9090:9090"
+#    volumes:
+#      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+#      - prometheusdata:/prometheus
+#
+#    depends_on:
+#      - promtail
+#      - loki
+#
+#  grafana:
+#    image: grafana/grafana:latest
+#    container_name: grafana
+#    ports:
+#      - "3000:3000"
+#    environment:
+#      - GF_SECURITY_ADMIN_USER=admin
+#      - GF_SECURITY_ADMIN_PASSWORD=admin
+#    volumes:
+#      - ./monitoring/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml
+#      - grafanadata:/var/lib/grafana
+#    depends_on:
+#      - prometheus
 
 
 volumes:
-  grafanadata:
-  prometheusdata:
+#  grafanadata:
+#  prometheusdata:
+  rabbitmq-data:
