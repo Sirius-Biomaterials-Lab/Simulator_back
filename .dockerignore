@@ -1,13 +1,43 @@
+# Игнорируемые файлы и директории
+.git
+.gitignore
+README.md
+LICENSE
+.dockerignore
+Dockerfile
+
+# Файлы разработки
+.env
+.env.local
+.env.dev
+.env.test
+
+# Логи и кэш
+*.log
+logs/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
-*.sqlite3
-.env
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Виртуальные окружения
 venv/
-tests/
-.git/
-*.log
-.idea/
+env/
+.venv/
+
+# Файлы редакторов
 .vscode/
-*.md
+.idea/
+*.swp
+*.swo
+
+# Файлы Poetry
+#poetry.lock
+#pyproject.toml
+
+# Документация
+docs/
+

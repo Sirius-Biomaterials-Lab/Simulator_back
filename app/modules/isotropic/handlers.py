@@ -8,7 +8,6 @@ from fastapi import (
     UploadFile,
     File,
     Cookie,
-    Request,
 )
 from fastapi.responses import PlainTextResponse
 
@@ -135,17 +134,14 @@ async def delete_item(
 )
 async def calculate_energy(
     server: ServiceDep,
-    request: Request,
     session_id: str = Cookie(alias=settings.COOKIE_SESSION_ID_KEY),
 ):
     try:
         energy_text: str = await server.calculate_energy(session_id)
         # return PlainTextResponse(content=energy_text, media_type="text/plain")
-        origin = request.headers.get("origin")
         return PlainTextResponse(
             energy_text,
             headers={
-                "Access-Control-Allow-Origin": origin or "",
                 "Access-Control-Allow-Credentials": "true",
             },
         )

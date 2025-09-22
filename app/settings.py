@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     RABBIT_USER: str = "guest"
     RABBIT_PASSWORD: str = "guest"
     RABBIT_QUEUE_CANN: str = "CANN_solver"
+    RABBIT_QUEUE_RESULT_CANN: str = "result_CANN_solver"
 
     COOKIE_SESSION_ID_KEY: str = "web-app-session-id"
     COOKIE_TTL_SECONDS: int = 14400
