@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     RABBIT_QUEUE_CANN: str = "CANN_solver"
     RABBIT_QUEUE_RESULT_CANN: str = "result_CANN_solver"
 
+    RABBIT_QUEUE_DIC: str = "CANN_solver"
+    RABBIT_QUEUE_RESULT_DIC: str = "result_CANN_solver"
+
     COOKIE_SESSION_ID_KEY: str = "web-app-session-id"
     COOKIE_TTL_SECONDS: int = 14400
     ISOTROPIC_TTL_SECONDS: int = 14400

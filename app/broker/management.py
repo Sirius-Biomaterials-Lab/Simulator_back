@@ -8,16 +8,20 @@ from .producer import RabbitmqProducer
 
 producer = RabbitmqProducer(
     rabbit_url=settings.rabbit_url,
-    queue_name=settings.RABBIT_QUEUE_CANN,
-    queue_result=settings.RABBIT_QUEUE_RESULT_CANN,
+    # queue_name=settings.RABBIT_QUEUE_CANN,
+    # queue_result=settings.RABBIT_QUEUE_RESULT_CANN,
+    queue_name=settings.RABBIT_QUEUE_DIC,
+    queue_result=settings.RABBIT_QUEUE_RESULT_DIC,
 )
 
 
 async def get_broker_producer() -> RabbitmqProducer:
     return RabbitmqProducer(
         rabbit_url=settings.rabbit_url,
-        queue_name=settings.RABBIT_QUEUE_CANN,
-        queue_result=settings.RABBIT_QUEUE_RESULT_CANN,
+        # queue_name=settings.RABBIT_QUEUE_CANN,
+        queue_name=settings.RABBIT_QUEUE_DIC,
+        queue_result=settings.RABBIT_QUEUE_RESULT_DIC,
+        # queue_result=settings.RABBIT_QUEUE_RESULT_CANN,
     )
 
 
@@ -29,7 +33,7 @@ async def shutdown_producer():
     await producer.close_connection()
 
 
-ProducerDep = Annotated[RabbitmqProducer, Depends(get_broker_producer)]
+ProducerDep = Annotated[RabbitmqProducer, Depends(lambda: producer)]
 
 
 consumer = RabbitmqConsumer(
@@ -52,4 +56,4 @@ async def shutdown_consumer():
     await consumer.close_connection()
 
 
-ConsumerDep = Annotated[RabbitmqConsumer, Depends(get_broker_consumer)]
+ConsumerDep = Annotated[RabbitmqConsumer, Depends(lambda: consumer)]

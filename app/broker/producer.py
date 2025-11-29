@@ -1,9 +1,13 @@
-import json`r`nimport uuid`r`nfrom contextlib import suppress
+import json
+import uuid
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Optional
 
 import aio_pika
-from aio_pika import DeliveryMode`r`nfrom aio_pika.exceptions import UnroutableError`r`nfrom aio_pika.abc import AbstractRobustConnection, AbstractChannel
+from aio_pika import DeliveryMode
+from aio_pika.abc import AbstractRobustConnection, AbstractChannel
+from aio_pika.exceptions import DeliveryError
 from starlette_context import context
 from starlette_context.errors import ContextDoesNotExistError
 from starlette_context.header_keys import HeaderKeys
@@ -56,52 +60,56 @@ class RabbitmqProducer:
             await self.connection.close()
 
     async def send_message(self, data: dict) -> str:
-        """
-        ќтправл€ет словарь в очередь, гарантиру€ наличие correlation_id и RPC-очереди с ответом.
-        """
         if not self.queue_result:
-            raise ValueError('Result queue name must be provided for RPC messaging')
+            raise ValueError(
+                "Result queue name must be provided for RPC messaging"
+            )
 
         body = json.dumps(data).encode()
         await self.open_connection()
+
         try:
-            try:
-                correlation_id = context.get(HeaderKeys.correlation_id)
-            except ContextDoesNotExistError:
-                correlation_id = None
+            correlation_id = context.get(HeaderKeys.correlation_id)
+        except ContextDoesNotExistError:
+            correlation_id = None
 
-            if not correlation_id:
-                correlation_id = str(uuid.uuid4())
-                with suppress(ContextDoesNotExistError):
-                    context[HeaderKeys.correlation_id] = correlation_id
+        if not correlation_id:
+            correlation_id = str(uuid.uuid4())
+            with suppress(ContextDoesNotExistError):
+                context[HeaderKeys.correlation_id] = correlation_id
 
-            logger.info(
-                'Publishing message to RabbitMQ queue=%s reply_to=%s correlation_id=%s',
+        logger.info(
+            "Publishing message to RabbitMQ queue=%s reply_to=%s correlation_id=%s",
+            self.queue_name,
+            self.queue_result,
+            correlation_id,
+        )
+
+        message = aio_pika.Message(
+            body=body,
+            correlation_id=correlation_id,
+            delivery_mode=DeliveryMode.PERSISTENT,
+            reply_to=self.queue_result,
+        )
+
+        try:
+            await self.channel.default_exchange.publish(
+                message,
+                routing_key=self.queue_name,
+                mandatory=True,
+            )
+
+        except DeliveryError as exc:
+            logger.error(
+                "Failed to publish message to queue %s: %s",
                 self.queue_name,
-                self.queue_result,
-                correlation_id,
+                exc,
             )
-
-            message = aio_pika.Message(
-                body=body,
-                correlation_id=correlation_id,
-                delivery_mode=DeliveryMode.PERSISTENT,
-                reply_to=self.queue_result,
-            )
-
-            try:
-                await self.channel.default_exchange.publish(
-                    message,
-                    routing_key=self.queue_name,
-                    mandatory=True,
-                )
-            except UnroutableError as exc:
-                logger.error('Failed to publish message to queue %s: %s', self.queue_name, exc)
-                raise
-
+        else:
             return correlation_id
         finally:
             await self.close_connection()
+
 
 """
 async with RabbitmqService(
@@ -110,5 +118,3 @@ async with RabbitmqService(
 ) as producer:
     await producer.send_message({"hello": "world"})
 """
-
-

@@ -1,14 +1,24 @@
 from enum import Enum
-from typing import Annotated, Literal, Optional, List
+from typing import Annotated, Literal, Optional, List, Union
 
 from fastapi import UploadFile, Form, File
-from pydantic import BaseModel, field_validator, model_validator, Field
+from pydantic import BaseModel, field_validator, model_validator, Field, conlist
 
 
 class CANNResponse(BaseModel):
     """Standard response model for anisotropic operations"""
 
     status: str = Field(default="error", description="Operation status")
+    detail: Optional[str] = Field(
+        None, description="Additional details or error message"
+    )
+
+
+class CANNFitResponse(BaseModel):
+    """Standard response model for anisotropic operations"""
+
+    status: str = Field(default="error", description="Operation status")
+    correlation_id: str = Field()
     detail: Optional[str] = Field(
         None, description="Additional details or error message"
     )
@@ -39,19 +49,19 @@ class CANNPlotLine(BaseModel):
 class CANNPlotData(BaseModel):
     """Model for plot data"""
 
-    title: str = Field(..., description="Plot title")
+    name: str = Field(..., description="Plot title")
     x_label: str = Field(..., description="X-axis label")
     y_label: str = Field(..., description="Y-axis label")
     lines: List[CANNPlotLine] = Field(..., description="Plot lines")
 
 
-class CANNFitResponse(BaseModel):
+class CANNGetResultResponse(BaseModel):
     status: str = Field(default="ok", description="Operation status")
     parameters: List[CANNParameterValue] = Field(
         ..., description="Optimized parameters"
     )
     metrics: List[CANNMetric] = Field(..., description="Evaluation metrics")
-    plot_data: CANNPlotData = Field(..., description="Plot data")
+    plot_data: list[CANNPlotData] = Field(..., description="Plot data")
 
 
 class ActivationFunction(str, Enum):
@@ -62,13 +72,82 @@ class ActivationFunction(str, Enum):
 
 class CANNUploadRequest(BaseModel):
     model_type: Literal["isotropic", "anisotropic"]
-    activation_functions: List[ActivationFunction]
-    polynomial_degree: Annotated[int, Form()]
-    init_alpha: Annotated[Optional[float], Form()] = None
-    epochs: Annotated[Optional[int], Form()] = None
-    batch_size: Annotated[Optional[int], Form()] = None
+
+    activation_functions: conlist(ActivationFunction, min_length=1)
+    polynomial_degree: int
+    init_alpha: Optional[float] = None
+    epochs: Optional[int] = None
+    batch_size: Optional[int] = None
     files: List[UploadFile]
 
+    @field_validator("activation_functions", mode="before")
+    @classmethod
+    def _parse_activation_functions(cls, v):
+        """
+        Допускаем форматы:
+        - "linear,exp" (одна строка с запятыми)
+        - ["linear", "exp"] (повторяющиеся поля в multipart)
+        - ["linear,exp"] (редкий кейс: один элемент со запятыми)
+        - '["linear","exp"]' (JSON-строка)
+        """
+        if v is None:
+            return v
+
+        # уже список enum'ов или строк — оставим как есть (почистим ниже)
+        if isinstance(v, list):
+            if len(v) == 1 and isinstance(v[0], str) and ("," in v[0]):
+                v = v[0]  # превратим в строку, ниже разобьём по запятым
+            else:
+                items = []
+                for item in v:
+                    if isinstance(item, str) and "," in item:
+                        items.extend(
+                            [s.strip() for s in item.split(",") if s.strip()]
+                        )
+                    else:
+                        items.append(item)
+                v = items
+
+        # строка — делим по запятым; возможно это JSON-строка
+        if isinstance(v, str):
+            s = v.strip()
+            # пробуем как JSON-массив
+            if s.startswith("[") and s.endswith("]"):
+                try:
+                    import json
+
+                    arr = json.loads(s)
+                    if isinstance(arr, list):
+                        v = arr
+                    else:
+                        v = [s]
+                except Exception:
+                    v = [s]
+            else:
+                v = [seg.strip() for seg in s.split(",") if seg.strip()]
+
+        # теперь v должен быть списком строк/enum'ов
+        # приводим к enum + убираем дубликаты, сохраняя порядок
+        seen = set()
+        out = []
+        for item in v:
+            if not isinstance(item, ActivationFunction):
+                try:
+                    item = ActivationFunction(item)
+                except ValueError:
+                    allowed = ", ".join([a.value for a in ActivationFunction])
+                    raise ValueError(
+                        f"Неизвестная функция активации '{item}'. Допустимы: {allowed}."
+                    )
+            if item not in seen:
+                seen.add(item)
+                out.append(item)
+
+        if not out:
+            raise ValueError("activation_functions: список пуст.")
+        return out
+
+    # ---------------------------------------------
     @model_validator(mode="after")
     def _require_alpha_for_anisotropic(self):
         if self.model_type == "anisotropic" and self.init_alpha is None:
@@ -87,13 +166,27 @@ class CANNUploadRequest(BaseModel):
                 )
         return v
 
+    @field_validator("activation_functions")
+    @classmethod
+    def _unique_afs(
+        cls, v: List[ActivationFunction]
+    ) -> List[ActivationFunction]:
+        # убираем дубликаты, сохраняя порядок
+        seen = set()
+        unique = []
+        for x in v:
+            if x not in seen:
+                unique.append(x)
+                seen.add(x)
+        return unique
+
     @classmethod
     def as_form(
         cls,
         model_type: Annotated[Literal["isotropic", "anisotropic"], Form(...)],
-        activation_functions: Annotated[List[ActivationFunction], Form(...)],
+        activation_functions: Annotated[Union[str, List[str]], Form(...)],
         files: Annotated[List[UploadFile], File(...)],
-        polynomial_degree: Annotated[float, Form()],
+        polynomial_degree: Annotated[int, Form(...)],
         init_alpha: Annotated[Optional[float], Form()] = None,
         epochs: Annotated[Optional[int], Form()] = None,
         batch_size: Annotated[Optional[int], Form()] = None,
